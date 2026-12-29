@@ -52,8 +52,12 @@ final class FakeDevice: LampTransport {
         }
         guard id == ids.response else { throw Failure() }
         #expect(length == 29)
-        let p = places[next]
-        let answer = [id] + le(UInt32(next), 2) + le(UInt32(bitPattern: p.0), 4) + le(UInt32(bitPattern: p.1), 4) + le(0, 12) + [255, 255, 255, 255, programmable, 0]
+        let (x, y) = places[next]
+        var answer = [id] + le(UInt32(next), 2)
+        answer += le(UInt32(bitPattern: x), 4)
+        answer += le(UInt32(bitPattern: y), 4)
+        answer += le(0, 12)
+        answer += [255, 255, 255, 255, programmable, 0]
         if advances { next = (next + 1) % places.count }
         return answer
     }
@@ -135,12 +139,19 @@ final class FakeDevice: LampTransport {
         try c.setAutonomous(false)
         try c.show([RGB(1, 0, 0), RGB(0, 0, 1)])
         try c.setAutonomous(true)
-        #expect(mic.sent == [[6, 0], [4, 2, 1, 0, 0, 1, 0] + Array(repeating: 0, count: 12) + [255, 0, 0, 255, 0, 0, 255, 255] + Array(repeating: 0, count: 24), [6, 1]])
+        var colorReport: [UInt8] = [4, 2, 1, 0, 0, 1, 0]
+        colorReport += Array(repeating: 0, count: 12)
+        colorReport += [255, 0, 0, 255, 0, 0, 255, 255]
+        colorReport += Array(repeating: 0, count: 24)
+        #expect(mic.sent == [[6, 0], colorReport, [6, 1]])
         #expect(mic.autonomous)
     }
 
     @Test func bigKeyboardGetsEveryColor() throws {
-        let keyboard = FakeDevice(firstID: 0x81, places: (0..<101).map { (Int32($0 % 20) * 19000, Int32($0 / 20) * 19000) })
+        let places = (Int32(0)..<101).map { index in
+            (index % 20 * 19000, index / 20 * 19000)
+        }
+        let keyboard = FakeDevice(firstID: 0x81, places: places)
         let c = try client(Descriptor.acerKeyboard, keyboard)
         #expect(c.lampCount == 101)
         #expect(c.positions[19] == 1)
