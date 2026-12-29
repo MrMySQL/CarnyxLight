@@ -1,0 +1,11 @@
+# SwiftPM build products and local workspace state
+/.build/
+/build/
+/.swiftpm/
+
+# Xcode build products and per-user settings
+/DerivedData/
+xcuserdata/
+
+# macOS Finder metadata
+.DS_Store
