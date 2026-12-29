@@ -1,0 +1,60 @@
+name: Build macOS app
+
+on:
+  push:
+    branches: [main]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Run Swift tests
+        run: swift test
+
+      - name: Build and package universal app
+        env:
+          APP_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          APP_BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          export APP_VERSION="${APP_VERSION#v}"
+          scripts/build-app.sh --arch arm64 --arch x86_64
+          architectures=" $(lipo -archs 'build/Carnyx Light.app/Contents/MacOS/CarnyxLight') "
+          [[ "$architectures" == *' arm64 '* && "$architectures" == *' x86_64 '* ]]
+          codesign --verify --strict 'build/Carnyx Light.app'
+          ditto -c -k --keepParent 'build/Carnyx Light.app' build/CarnyxLight-macOS.zip
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: build/CarnyxLight-macOS.zip
+          archive: false
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: CarnyxLight-macOS.zip
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" CarnyxLight-macOS.zip \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+            --title "Carnyx Light ${GITHUB_REF_NAME#v}"
