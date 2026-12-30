@@ -47,7 +47,7 @@ final class PanelController: NSObject {
 
     init(model: LightModel) {
         super.init()
-        item.button?.image = NSImage(systemSymbolName: "mic.fill", accessibilityDescription: "Carnyx Light")
+        item.button?.image = MenuBarIcon.make()
         item.button?.target = self
         item.button?.action = #selector(toggle)
         let content = NSHostingController(rootView: PanelView(model: model))
